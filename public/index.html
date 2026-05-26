@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Stockr — Real-Time Stock Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f7f7f5;
+    --surface: #ffffff;
+    --surface2: #f2f2ef;
+    --border: rgba(0,0,0,0.08);
+    --border2: rgba(0,0,0,0.14);
+    --text: #1a1a1a;
+    --text2: #666;
+    --text3: #aaa;
+    --up: #16a34a;
+    --down: #dc2626;
+    --blue: #2563eb;
+    --blue-bg: #eff6ff;
+    --radius: 10px;
+    --radius-lg: 14px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111110;
+      --surface: #1c1c1a;
+      --surface2: #242422;
+      --border: rgba(255,255,255,0.08);
+      --border2: rgba(255,255,255,0.14);
+      --text: #f0f0ee;
+      --text2: #888;
+      --text3: #555;
+      --blue-bg: #1e2d4a;
+    }
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 15px;
+  }
+
+  /* HEADER */
+  .header {
+    background: var(--surface);
+    border-bottom: 0.5px solid var(--border2);
+    padding: 13px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 200;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+    white-space: nowrap;
+  }
+
+  .logo-dot {
+    width: 9px; height: 9px;
+    background: var(--up);
+    border-radius: 50%;
+    animation: pulse 2.5s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity:1; transform:scale(1); }
+    50% { opacity:0.5; transform:scale(0.8); }
+  }
+
+  .search-wrap {
+    flex: 1;
+    max-width: 440px;
+    position: relative;
+  }
+
+  .search-icon {
+    position: absolute;
+    left: 12px; top: 50%;
+    transform: translateY(-50%);
+    color: var(--text3);
+    font-size: 14px;
+    pointer-events: none;
+  }
+
+  #searchInput {
+    width: 100%;
+    padding: 9px 14px 9px 36px;
+    background: var(--surface2);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  #searchInput:focus { border-color: var(--border2); }
+
+  .search-dropdown {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0; right: 0;
+    background: var(--surface);
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+    z-index: 300;
+    overflow: hidden;
+    display: none;
+  }
+
+  .search-result {
+    padding: 10px 14px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    border-bottom: 0.5px solid var(--border);
+  }
+
+  .search-result:last-child { border-bottom: none; }
+  .search-result:hover { background: var(--surface2); }
+  .search-sym { font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 13px; }
+  .search-name { color: var(--text2); font-size: 12px; }
+  .search-type { font-size: 10px; color: var(--text3); background: var(--surface2); padding: 2px 6px; border-radius: 4px; }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: auto;
+  }
+
+  .market-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text2);
+    white-space: nowrap;
+  }
+
+  .mkt-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--up);
+    flex-shrink: 0;
+  }
+
+  .refresh-btn {
+    background: transparent;
+    border: 0.5px solid var(--border2);
+    border-radius: 8px;
+    padding: 6px 10px;
+    cursor: pointer;
+    color: var(--text2);
+    font-size: 13px;
+    display: flex; align-items: center; gap: 5px;
+    font-family: 'DM Sans', sans-serif;
+    transition: background 0.1s;
+  }
+
+  .refresh-btn:hover { background: var(--surface2); }
+  .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* INDICES BAR */
+  .indices-bar {
+    background: var(--surface);
+    border-bottom: 0.5px solid var(--border);
+    padding: 0 24px;
+    display: flex;
+    gap: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .indices-bar::-webkit-scrollbar { display: none; }
+
+  .index-pill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 20px 10px 0;
+    border-right: 0.5px solid var(--border);
+    margin-right: 20px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .index-pill:last-child { border-right: none; }
+  .idx-name { font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.4px; }
+  .idx-val { font-family: 'IBM Plex Mono', monospace; font-size: 14px; font-weight: 600; }
+  .idx-chg { font-family: 'IBM Plex Mono', monospace; font-size: 11px; }
+  .up { color: var(--up); }
+  .down { color: var(--down); }
+
+  /* MAIN LAYOUT */
+  .main { display: grid; grid-template-columns: 1fr 340px; gap: 16px; padding: 18px 24px; max-width: 1300px; margin: 0 auto; }
+
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; }
+    .side { order: -1; }
+  }
+
+  /* TABS */
+  .tabs {
+    display: flex;
+    gap: 1px;
+    background: var(--surface2);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 3px;
+    width: fit-content;
+    margin-bottom: 14px;
+  }
+
+  .tab {
+    padding: 7px 18px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    color: var(--text2);
+    border: none;
+    background: transparent;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.12s;
+  }
+
+  .tab.active {
+    background: var(--surface);
+    color: var(--text);
+    border: 0.5px solid var(--border2);
+  }
+
+  /* STOCK TABLE PANEL */
+  .panel {
+    background: var(--surface);
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+
+  .panel-head {
+    padding: 13px 18px;
+    border-bottom: 0.5px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .panel-title { font-size: 13px; font-weight: 500; }
+
+  .sort-row { display: flex; gap: 4px; }
+
+  .sort-btn {
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 5px;
+    border: 0.5px solid var(--border);
+    background: transparent;
+    color: var(--text2);
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.1s;
+  }
+
+  .sort-btn.active { background: var(--surface2); color: var(--text); border-color: var(--border2); }
+  .sort-btn:hover:not(.active) { color: var(--text); }
+
+  /* STOCK TABLE */
+  .stock-table { width: 100%; border-collapse: collapse; }
+
+  .stock-table th {
+    font-size: 10px;
+    color: var(--text3);
+    font-weight: 500;
+    text-align: left;
+    padding: 9px 18px;
+    border-bottom: 0.5px solid var(--border);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    position: sticky;
+    top: 0;
+    background: var(--surface);
+  }
+
+  .stock-table th.r { text-align: right; }
+
+  .srow {
+    border-bottom: 0.5px solid var(--border);
+    cursor: pointer;
+    transition: background 0.08s;
+  }
+
+  .srow:last-child { border-bottom: none; }
+  .srow:hover { background: var(--surface2); }
+  .srow.sel { background: var(--blue-bg); }
+  .srow td { padding: 11px 18px; }
+
+  .sym { font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 600; }
+  .sname { font-size: 11px; color: var(--text2); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+
+  .pcell { text-align: right; }
+  .pval { font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 500; }
+  .pchg { font-family: 'IBM Plex Mono', monospace; font-size: 11px; margin-top: 1px; }
+  .vcell { text-align: right; font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--text2); }
+
+  .spark { width: 60px; height: 28px; overflow: visible; }
+
+  /* SIDE PANEL */
+  .side { display: flex; flex-direction: column; gap: 14px; }
+
+  .detail-card {
+    background: var(--surface);
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius-lg);
+    padding: 18px;
+  }
+
+  .detail-sym { font-family: 'IBM Plex Mono', monospace; font-size: 20px; font-weight: 600; }
+  .detail-name { font-size: 12px; color: var(--text2); margin-bottom: 12px; }
+  .detail-price { font-family: 'IBM Plex Mono', monospace; font-size: 30px; font-weight: 600; margin-bottom: 2px; }
+  .detail-chg { font-family: 'IBM Plex Mono', monospace; font-size: 13px; margin-bottom: 14px; }
+
+  .chart-wrap { width: 100%; height: 90px; margin-bottom: 14px; }
+
+  .period-btns { display: flex; gap: 4px; margin-bottom: 14px; }
+  .period-btn {
+    font-size: 11px; padding: 3px 9px; border-radius: 5px;
+    border: 0.5px solid var(--border); background: transparent;
+    color: var(--text2); cursor: pointer; font-family: 'DM Sans', sans-serif;
+  }
+  .period-btn.active { background: var(--surface2); color: var(--text); border-color: var(--border2); }
+
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 14px; }
+  .stat { background: var(--surface2); padding: 9px 11px; }
+  .stat-l { font-size: 9px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 2px; }
+  .stat-v { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 500; }
+
+  .wl-btn {
+    width: 100%;
+    padding: 8px;
+    border-radius: 8px;
+    border: 0.5px solid var(--border2);
+    background: transparent;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    color: var(--text2);
+    transition: all 0.12s;
+  }
+
+  .wl-btn.active { background: #fef9c3; border-color: #ca8a04; color: #92400e; }
+  @media (prefers-color-scheme: dark) { .wl-btn.active { background: #2d2600; border-color: #78350f; color: #fbbf24; } }
+  .wl-btn:hover:not(.active) { background: var(--surface2); color: var(--text); }
+
+  /* AI PANEL */
+  .ai-card {
+    background: var(--surface);
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+
+  .ai-head {
+    padding: 11px 15px;
+    border-bottom: 0.5px solid var(--border);
+    display: flex; align-items: center; gap: 7px;
+    font-size: 13px; font-weight: 500;
+  }
+
+  .ai-badge {
+    font-size: 9px; padding: 2px 6px;
+    background: var(--blue-bg); color: var(--blue);
+    border-radius: 3px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    margin-left: auto;
+  }
+
+  .ai-body { padding: 13px 15px; }
+  .ai-text { font-size: 13px; line-height: 1.65; color: var(--text2); min-height: 72px; }
+
+  .ai-row {
+    display: flex; gap: 6px;
+    margin-top: 12px; padding-top: 12px;
+    border-top: 0.5px solid var(--border);
+  }
+
+  .ai-input {
+    flex: 1; font-family: 'DM Sans', sans-serif; font-size: 13px;
+    padding: 7px 11px; background: var(--surface2);
+    border: 0.5px solid var(--border); border-radius: 8px;
+    color: var(--text); outline: none;
+  }
+
+  .ai-send {
+    padding: 7px 14px; font-size: 12px; font-family: 'DM Sans', sans-serif;
+    font-weight: 500; background: var(--text); color: var(--surface);
+    border: none; border-radius: 8px; cursor: pointer;
+  }
+
+  .ai-send:disabled { opacity: 0.4; cursor: default; }
+
+  /* WATCHLIST / NEWS */
+  .wl-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 11px 18px; border-bottom: 0.5px solid var(--border);
+    cursor: pointer; transition: background 0.08s;
+  }
+
+  .wl-item:last-child { border-bottom: none; }
+  .wl-item:hover { background: var(--surface2); }
+
+  .news-item {
+    padding: 12px 18px; border-bottom: 0.5px solid var(--border);
+    cursor: pointer; transition: background 0.08s;
+  }
+
+  .news-item:hover { background: var(--surface2); }
+  .news-item:last-child { border-bottom: none; }
+  .news-hl { font-size: 13px; line-height: 1.4; margin-bottom: 4px; }
+  .news-meta { font-size: 11px; color: var(--text2); }
+
+  /* BADGES */
+  .badge {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; font-weight: 500;
+    padding: 3px 7px; border-radius: 4px;
+  }
+
+  .badge.up { background: rgba(22,163,74,0.1); color: var(--up); }
+  .badge.down { background: rgba(220,38,38,0.1); color: var(--down); }
+
+  /* SKELETON */
+  .skel {
+    background: linear-gradient(90deg, var(--surface2) 25%, var(--surface) 50%, var(--surface2) 75%);
+    background-size: 200% 100%;
+    animation: skel 1.4s infinite;
+    border-radius: 4px;
+    display: inline-block;
+    height: 14px;
+  }
+
+  @keyframes skel { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+  .empty { padding: 40px 20px; text-align: center; color: var(--text3); font-size: 13px; }
+
+  .spinner {
+    display: inline-block; width: 13px; height: 13px;
+    border: 1.5px solid var(--border2);
+    border-top-color: var(--text2);
+    border-radius: 50%;
+    animation: spin 0.75s linear infinite;
+  }
+
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: var(--text); color: var(--surface);
+    padding: 9px 18px; border-radius: 8px; font-size: 13px;
+    z-index: 999; opacity: 0; transition: opacity 0.2s;
+    pointer-events: none;
+  }
+
+  .toast.show { opacity: 1; }
+
+  .last-updated { font-size: 11px; color: var(--text3); padding: 8px 18px; border-top: 0.5px solid var(--border); text-align: right; }
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast"></div>
+
+<header class="header">
+  <div class="logo">
+    <div class="logo-dot" id="liveDot"></div>
+    Stockr
+  </div>
+
+  <div class="search-wrap">
+    <span class="search-icon">🔍</span>
+    <input id="searchInput" type="text" placeholder="Search any stock, ETF, crypto…" autocomplete="off" />
+    <div class="search-dropdown" id="searchDropdown"></div>
+  </div>
+
+  <div class="header-right">
+    <div class="market-badge">
+      <div class="mkt-dot" id="mktDot"></div>
+      <span id="mktStatus">Checking…</span>
+    </div>
+    <button class="refresh-btn" id="refreshBtn" onclick="refreshAll()">
+      <span id="refreshIcon">↻</span> Refresh
+    </button>
+  </div>
+</header>
+
+<!-- Indices bar -->
+<div class="indices-bar" id="indicesBar">
+  <div class="index-pill"><span class="idx-name">S&amp;P 500</span><span class="skel" style="width:70px;"></span></div>
+  <div class="index-pill"><span class="idx-name">NASDAQ</span><span class="skel" style="width:70px;"></span></div>
+  <div class="index-pill"><span class="idx-name">Dow Jones</span><span class="skel" style="width:70px;"></span></div>
+  <div class="index-pill"><span class="idx-name">Russell 2K</span><span class="skel" style="width:70px;"></span></div>
+  <div class="index-pill"><span class="idx-name">VIX</span><span class="skel" style="width:60px;"></span></div>
+</div>
+
+<div class="main">
+  <!-- LEFT -->
+  <div class="left">
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('stocks')">Stocks</button>
+      <button class="tab" onclick="switchTab('watchlist')">Watchlist</button>
+      <button class="tab" onclick="switchTab('news')">News</button>
+    </div>
+
+    <!-- Stocks panel -->
+    <div class="panel" id="stocksPanel">
+      <div class="panel-head">
+        <span class="panel-title" id="panelTitle">All Stocks</span>
+        <div class="sort-row">
+          <button class="sort-btn active" onclick="setSort('symbol',this)">Name</button>
+          <button class="sort-btn" onclick="setSort('change',this)">Change</button>
+          <button class="sort-btn" onclick="setSort('price',this)">Price</button>
+          <button class="sort-btn" onclick="setSort('volume',this)">Volume</button>
+        </div>
+      </div>
+      <table class="stock-table" id="stockTable">
+        <thead>
+          <tr>
+            <th>Symbol</th>
+            <th class="r">Price</th>
+            <th class="r">Trend</th>
+            <th class="r">Volume</th>
+          </tr>
+        </thead>
+        <tbody id="stockBody">
+          <tr><td colspan="4" class="empty"><span class="spinner"></span></td></tr>
+        </tbody>
+      </table>
+      <div class="last-updated" id="lastUpdated"></div>
+    </div>
+
+    <!-- Watchlist panel -->
+    <div class="panel" id="watchlistPanel" style="display:none;">
+      <div class="panel-head"><span class="panel-title">My Watchlist</span></div>
+      <div id="watchlistBody"></div>
+    </div>
+
+    <!-- News panel -->
+    <div class="panel" id="newsPanel" style="display:none;">
+      <div class="panel-head"><span class="panel-title">Market News</span></div>
+      <div id="newsBody"><div class="empty"><span class="spinner"></span></div></div>
+    </div>
+  </div>
+
+  <!-- RIGHT SIDE -->
+  <div class="side">
+    <div class="detail-card" id="detailCard">
+      <div id="detailContent">
+        <div class="empty" style="padding:32px 10px;">
+          <div style="font-size:28px; margin-bottom:8px;">📈</div>
+          Select a stock to see details
+        </div>
+      </div>
+    </div>
+
+    <div class="ai-card">
+      <div class="ai-head">
+        ✦ AI Analysis
+        <span class="ai-badge">Claude</span>
+      </div>
+      <div class="ai-body">
+        <div class="ai-text" id="aiText" style="color:var(--text3); font-style:italic;">
+          Select a stock for an AI-powered market snapshot.
+        </div>
+        <div class="ai-row">
+          <input class="ai-input" id="aiQ" placeholder="Ask about any stock…" onkeydown="if(event.key==='Enter')askAI()" />
+          <button class="ai-send" id="aiBtn" onclick="askAI()">Ask ↗</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────────
+// In development: http://localhost:3000
+// In production (Railway/Render): leave as '' so requests go to same origin
+const API = '';
+
+// ── STATE ───────────────────────────────────────────────
+let allQuotes = [];
+let selectedSym = null;
+let watchlist = JSON.parse(localStorage.getItem('stockr_wl') || '["AAPL","NVDA","TSLA","NFLX","BTC-USD"]');
+let sortBy = 'symbol';
+let currentTab = 'stocks';
+let aiHistory = [];
+let searchTimer = null;
+let refreshTimer = null;
+let selectedPeriod = '1d';
+
+// ── HELPERS ─────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const fmt = (n, d=2) => n == null ? '—' : Number(n).toLocaleString('en-US', {minimumFractionDigits:d, maximumFractionDigits:d});
+const fmtPrice = (n, sym='') => {
+  if (n == null) return '—';
+  if (sym.includes('-USD') || n > 1000) return '$' + fmt(n, n > 100 ? 0 : 2);
+  return '$' + fmt(n);
+};
+const fmtVol = v => {
+  if (!v) return '—';
+  if (v >= 1e12) return (v/1e12).toFixed(1)+'T';
+  if (v >= 1e9) return (v/1e9).toFixed(1)+'B';
+  if (v >= 1e6) return (v/1e6).toFixed(1)+'M';
+  if (v >= 1e3) return (v/1e3).toFixed(0)+'K';
+  return v.toString();
+};
+const fmtMC = n => {
+  if (!n) return '—';
+  if (n >= 1e12) return '$'+(n/1e12).toFixed(2)+'T';
+  if (n >= 1e9) return '$'+(n/1e9).toFixed(1)+'B';
+  if (n >= 1e6) return '$'+(n/1e6).toFixed(1)+'M';
+  return '$'+n;
+};
+const sign = n => n >= 0 ? '+' : '';
+const cls = n => n >= 0 ? 'up' : 'down';
+
+function showToast(msg, dur=2000) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dur);
+}
+
+function saveWatchlist() {
+  localStorage.setItem('stockr_wl', JSON.stringify(watchlist));
+}
+
+// ── SPARKLINE ────────────────────────────────────────────
+function sparkline(change) {
+  const up = change >= 0;
+  const pts = [];
+  let y = 50;
+  for (let i = 0; i < 12; i++) {
+    y += (Math.random() - 0.48) * 10 + (up ? 0.8 : -0.8);
+    y = Math.max(8, Math.min(88, y));
+    pts.push([i * 5.5, y]);
+  }
+  const d = pts.map((p,i) => (i===0?'M':'L')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  const fill = d + ` L${pts[pts.length-1][0].toFixed(1)} 100 L0 100 Z`;
+  const col = up ? '#16a34a' : '#dc2626';
+  const fc = up ? 'rgba(22,163,74,0.1)' : 'rgba(220,38,38,0.1)';
+  return `<svg class="spark" viewBox="0 0 61 100" preserveAspectRatio="none">
+    <path d="${fill}" fill="${fc}" stroke="none"/>
+    <path d="${d}" stroke="${col}" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
+}
+
+// Real chart from API data
+function drawDetailChart(prices, up) {
+  const canvas = $('detailCanvas');
+  if (!canvas || !prices || prices.length < 2) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0,0,w,h);
+  const vals = prices.map(p => p.p);
+  const mn = Math.min(...vals), mx = Math.max(...vals);
+  const range = mx - mn || 1;
+  const col = up ? '#16a34a' : '#dc2626';
+  const xs = (i) => (i / (prices.length-1)) * w;
+  const ys = (v) => h - ((v - mn) / range) * (h - 8) - 4;
+  ctx.beginPath();
+  prices.forEach((p,i) => i===0 ? ctx.moveTo(xs(i), ys(p.p)) : ctx.lineTo(xs(i), ys(p.p)));
+  const grad = ctx.createLinearGradient(0,0,0,h);
+  grad.addColorStop(0, up ? 'rgba(22,163,74,0.15)' : 'rgba(220,38,38,0.15)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+  ctx.beginPath();
+  prices.forEach((p,i) => i===0 ? ctx.moveTo(xs(i), ys(p.p)) : ctx.lineTo(xs(i), ys(p.p)));
+  ctx.strokeStyle = col; ctx.lineWidth = 1.5;
+  ctx.lineJoin = 'round'; ctx.stroke();
+}
+
+// ── API CALLS ────────────────────────────────────────────
+async function fetchQuotes() {
+  const res = await fetch(`${API}/api/quotes`);
+  if (!res.ok) throw new Error('Failed to fetch quotes');
+  return res.json();
+}
+
+async function fetchIndices() {
+  const res = await fetch(`${API}/api/indices`);
+  if (!res.ok) return [];
+  return res.json();
+}
+
+async function fetchChart(sym, period='1d') {
+  const intervalMap = {'1d':'5m','5d':'15m','1mo':'1d','3mo':'1d','1y':'1wk'};
+  const interval = intervalMap[period] || '5m';
+  const res = await fetch(`${API}/api/chart/${sym}?period=${period}&interval=${interval}`);
+  if (!res.ok) return [];
+  return res.json();
+}
+
+async function fetchNews(sym='SPY') {
+  const res = await fetch(`${API}/api/news/${sym}`);
+  if (!res.ok) return [];
+  return res.json();
+}
+
+async function searchSymbol(q) {
+  const res = await fetch(`${API}/api/search/${encodeURIComponent(q)}`);
+  if (!res.ok) return [];
+  return res.json();
+}
+
+// ── RENDER INDICES ───────────────────────────────────────
+function renderIndices(indices) {
+  const names = {'^GSPC':'S&P 500','^IXIC':'NASDAQ','^DJI':'Dow Jones','^RUT':'Russell 2K','^VIX':'VIX'};
+  $('indicesBar').innerHTML = indices.map(idx => {
+    const chg = idx.regularMarketChangePercent ?? 0;
+    return `<div class="index-pill">
+      <span class="idx-name">${names[idx.symbol] || idx.symbol}</span>
+      <div>
+        <div class="idx-val">${fmt(idx.regularMarketPrice, idx.regularMarketPrice > 1000 ? 0 : 2)}</div>
+        <div class="idx-chg ${cls(chg)}">${sign(chg)}${fmt(chg,2)}%</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── RENDER STOCKS ────────────────────────────────────────
+function getSorted() {
+  const q = $('searchInput').value.toLowerCase();
+  let list = allQuotes.filter(s => !q ||
+    s.symbol.toLowerCase().includes(q) ||
+    (s.shortName||'').toLowerCase().includes(q));
+  if (sortBy === 'change') list.sort((a,b) => (b.regularMarketChangePercent||0) - (a.regularMarketChangePercent||0));
+  else if (sortBy === 'price') list.sort((a,b) => (b.regularMarketPrice||0) - (a.regularMarketPrice||0));
+  else if (sortBy === 'volume') list.sort((a,b) => (b.regularMarketVolume||0) - (a.regularMarketVolume||0));
+  else list.sort((a,b) => a.symbol.localeCompare(b.symbol));
+  return list;
+}
+
+function renderStocks() {
+  const list = getSorted();
+  if (!list.length) {
+    $('stockBody').innerHTML = '<tr><td colspan="4" class="empty">No stocks found</td></tr>';
+    return;
+  }
+  $('stockBody').innerHTML = list.map(s => {
+    const chg = s.regularMarketChangePercent ?? 0;
+    const p = s.regularMarketPrice;
+    return `<tr class="srow${selectedSym===s.symbol?' sel':''}" onclick="selectStock('${s.symbol}')">
+      <td>
+        <div class="sym">${s.symbol}</div>
+        <div class="sname">${s.shortName||''}</div>
+      </td>
+      <td class="pcell">
+        <div class="pval">${fmtPrice(p, s.symbol)}</div>
+        <div class="pchg ${cls(chg)}">${sign(chg)}${fmt(chg,2)}%</div>
+      </td>
+      <td class="pcell">${sparkline(chg)}</td>
+      <td class="vcell">${fmtVol(s.regularMarketVolume)}</td>
+    </tr>`;
+  }).join('');
+
+  const now = new Date();
+  $('lastUpdated').textContent = `Updated ${now.toLocaleTimeString()}`;
+}
+
+// ── SELECT STOCK ─────────────────────────────────────────
+async function selectStock(sym) {
+  selectedSym = sym;
+  renderStocks();
+  renderWatchlist();
+  const s = allQuotes.find(x => x.symbol === sym);
+  if (!s) return;
+
+  const chg = s.regularMarketChangePercent ?? 0;
+  const inWL = watchlist.includes(sym);
+  selectedPeriod = '1d';
+
+  $('detailContent').innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:4px;">
+      <div>
+        <div class="detail-sym">${s.symbol}</div>
+        <div class="detail-name">${s.shortName || ''} · <span style="font-size:10px; color:var(--text3);">${s.quoteType||'EQUITY'}</span></div>
+      </div>
+    </div>
+    <div class="detail-price ${cls(chg)}">${fmtPrice(s.regularMarketPrice, sym)}</div>
+    <div class="detail-chg ${cls(chg)}">${sign(chg)}${fmt(Math.abs(s.regularMarketChange),2)} (${sign(chg)}${fmt(chg,2)}%) today</div>
+
+    <div class="chart-wrap">
+      <canvas id="detailCanvas" width="304" height="90" style="width:100%; height:90px;"></canvas>
+    </div>
+
+    <div class="period-btns" id="periodBtns">
+      ${['1d','5d','1mo','3mo','1y'].map(p=>`<button class="period-btn${p==='1d'?' active':''}" onclick="changePeriod('${p}',this)">${p}</button>`).join('')}
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat"><div class="stat-l">Open</div><div class="stat-v">${fmtPrice(s.regularMarketOpen, sym)}</div></div>
+      <div class="stat"><div class="stat-l">Prev Close</div><div class="stat-v">${fmtPrice(s.regularMarketPreviousClose, sym)}</div></div>
+      <div class="stat"><div class="stat-l">High</div><div class="stat-v">${fmtPrice(s.regularMarketDayHigh, sym)}</div></div>
+      <div class="stat"><div class="stat-l">Low</div><div class="stat-v">${fmtPrice(s.regularMarketDayLow, sym)}</div></div>
+      <div class="stat"><div class="stat-l">52W High</div><div class="stat-v">${fmtPrice(s.fiftyTwoWeekHigh, sym)}</div></div>
+      <div class="stat"><div class="stat-l">52W Low</div><div class="stat-v">${fmtPrice(s.fiftyTwoWeekLow, sym)}</div></div>
+      <div class="stat"><div class="stat-l">Market Cap</div><div class="stat-v">${fmtMC(s.marketCap)}</div></div>
+      <div class="stat"><div class="stat-l">Volume</div><div class="stat-v">${fmtVol(s.regularMarketVolume)}</div></div>
+      <div class="stat"><div class="stat-l">P/E Ratio</div><div class="stat-v">${s.trailingPE ? fmt(s.trailingPE,1) : '—'}</div></div>
+      <div class="stat"><div class="stat-l">Dividend</div><div class="stat-v">${s.trailingAnnualDividendRate ? '$'+fmt(s.trailingAnnualDividendRate) : '—'}</div></div>
+    </div>
+
+    <button class="wl-btn${inWL?' active':''}" id="wlBtn" onclick="toggleWatchlist('${sym}')">
+      ${inWL ? '★ In Watchlist' : '☆ Add to Watchlist'}
+    </button>
+  `;
+
+  // Load chart
+  loadDetailChart(sym, '1d', chg >= 0);
+  autoAI(s);
+}
+
+async function loadDetailChart(sym, period, up) {
+  const prices = await fetchChart(sym, period);
+  drawDetailChart(prices, up);
+}
+
+async function changePeriod(period, btn) {
+  selectedPeriod = period;
+  document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const s = allQuotes.find(x => x.symbol === selectedSym);
+  if (s) loadDetailChart(selectedSym, period, (s.regularMarketChangePercent??0) >= 0);
+}
+
+// ── WATCHLIST ────────────────────────────────────────────
+function toggleWatchlist(sym) {
+  if (watchlist.includes(sym)) {
+    watchlist = watchlist.filter(s => s !== sym);
+    showToast('Removed from watchlist');
+  } else {
+    watchlist.push(sym);
+    showToast('Added to watchlist');
+  }
+  saveWatchlist();
+  if (selectedSym === sym) selectStock(sym);
+  if (currentTab === 'watchlist') renderWatchlist();
+}
+
+function renderWatchlist() {
+  const items = allQuotes.filter(s => watchlist.includes(s.symbol));
+  $('watchlistBody').innerHTML = items.length ? items.map(s => {
+    const chg = s.regularMarketChangePercent ?? 0;
+    return `<div class="wl-item" onclick="selectStock('${s.symbol}')">
+      <div>
+        <div class="sym">${s.symbol}</div>
+        <div style="font-size:11px; color:var(--text2);">${s.shortName||''}</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-family:'IBM Plex Mono',monospace; font-size:13px;">${fmtPrice(s.regularMarketPrice, s.symbol)}</div>
+        <span class="badge ${cls(chg)}">${sign(chg)}${fmt(chg,2)}%</span>
+      </div>
+    </div>`;
+  }).join('') : '<div class="empty">No stocks in watchlist</div>';
+}
+
+// ── NEWS ─────────────────────────────────────────────────
+async function renderNews() {
+  $('newsBody').innerHTML = '<div class="empty"><span class="spinner"></span></div>';
+  const news = await fetchNews(selectedSym || 'SPY');
+  if (!news.length) { $('newsBody').innerHTML = '<div class="empty">No news found</div>'; return; }
+  $('newsBody').innerHTML = news.map(n => {
+    const ts = n.providerPublishTime ? new Date(n.providerPublishTime * 1000) : null;
+    const age = ts ? timeAgo(ts) : '';
+    return `<div class="news-item" onclick="window.open('${n.link}','_blank')">
+      <div class="news-hl">${n.title}</div>
+      <div class="news-meta">${n.publisher}${age?' · '+age:''}</div>
+    </div>`;
+  }).join('');
+}
+
+function timeAgo(date) {
+  const s = Math.floor((Date.now() - date) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return Math.floor(s/60)+'m ago';
+  if (s < 86400) return Math.floor(s/3600)+'h ago';
+  return Math.floor(s/86400)+'d ago';
+}
+
+// ── TABS ─────────────────────────────────────────────────
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach((b,i) => b.classList.toggle('active', ['stocks','watchlist','news'][i]===tab));
+  $('stocksPanel').style.display = tab==='stocks' ? '' : 'none';
+  $('watchlistPanel').style.display = tab==='watchlist' ? '' : 'none';
+  $('newsPanel').style.display = tab==='news' ? '' : 'none';
+  if (tab==='watchlist') renderWatchlist();
+  if (tab==='news') renderNews();
+}
+
+// ── SORT ─────────────────────────────────────────────────
+function setSort(by, btn) {
+  sortBy = by;
+  document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderStocks();
+}
+
+// ── SEARCH ───────────────────────────────────────────────
+$('searchInput').addEventListener('input', function() {
+  clearTimeout(searchTimer);
+  const q = this.value.trim();
+  renderStocks();
+  if (q.length < 2) { $('searchDropdown').style.display='none'; return; }
+  searchTimer = setTimeout(async () => {
+    const results = await searchSymbol(q);
+    if (!results.length) { $('searchDropdown').style.display='none'; return; }
+    $('searchDropdown').innerHTML = results.map(r => `
+      <div class="search-result" onclick="addAndSelect('${r.symbol}')">
+        <div>
+          <div class="search-sym">${r.symbol}</div>
+          <div class="search-name">${r.shortName||''}</div>
+        </div>
+        <span class="search-type">${r.quoteType||''}</span>
+      </div>
+    `).join('');
+    $('searchDropdown').style.display = 'block';
+  }, 300);
+});
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.search-wrap')) $('searchDropdown').style.display='none';
+});
+
+async function addAndSelect(sym) {
+  $('searchDropdown').style.display='none';
+  $('searchInput').value = '';
+  // Fetch and add if not in list
+  if (!allQuotes.find(q => q.symbol === sym)) {
+    try {
+      const res = await fetch(`${API}/api/quote/${sym}`);
+      const q = await res.json();
+      if (q && q.symbol) { allQuotes.push(q); renderStocks(); }
+    } catch(e) {}
+  }
+  selectStock(sym);
+}
+
+// ── MARKET STATUS ─────────────────────────────────────────
+function updateMarketStatus() {
+  const now = new Date();
+  const h = now.getHours(), m = now.getMinutes(), d = now.getDay();
+  const isWeekday = d >= 1 && d <= 5;
+  const isOpen = isWeekday && (h > 9 || (h === 9 && m >= 30)) && h < 16;
+  const el = $('mktStatus'), dot = $('mktDot');
+  el.textContent = isOpen ? 'Market Open' : 'Market Closed';
+  dot.style.background = isOpen ? '#16a34a' : '#dc2626';
+}
+
+// ── REFRESH ───────────────────────────────────────────────
+async function refreshAll() {
+  const icon = $('refreshIcon');
+  icon.classList.add('spin');
+  try {
+    const [quotes, indices] = await Promise.all([fetchQuotes(), fetchIndices()]);
+    allQuotes = quotes;
+    renderStocks();
+    if (indices.length) renderIndices(indices);
+    if (selectedSym) {
+      const s = allQuotes.find(x => x.symbol === selectedSym);
+      if (s) selectStock(selectedSym);
+    }
+    if (currentTab === 'watchlist') renderWatchlist();
+  } catch(e) {
+    showToast('Refresh failed — retrying…', 3000);
+  }
+  icon.classList.remove('spin');
+}
+
+// ── AI ────────────────────────────────────────────────────
+async function autoAI(s) {
+  $('aiText').innerHTML = '<span class="spinner"></span>';
+  aiHistory = [];
+  await callAI(`Give a concise 2-3 sentence market snapshot for ${s.symbol} (${s.shortName}), currently at ${fmtPrice(s.regularMarketPrice, s.symbol)}, ${(s.regularMarketChangePercent??0)>=0?'up':'down'} ${fmt(Math.abs(s.regularMarketChangePercent??0),2)}% today. Be specific.`);
+}
+
+async function askAI() {
+  const q = $('aiQ').value.trim();
+  if (!q) return;
+  $('aiQ').value = '';
+  await callAI(q);
+}
+
+async function callAI(prompt) {
+  const btn = $('aiBtn');
+  btn.disabled = true;
+  $('aiText').innerHTML = '<span class="spinner"></span>';
+  aiHistory.push({ role:'user', content: prompt });
+  try {
+    // Call our backend /api/ai proxy — avoids CORS issues with Anthropic
+    const res = await fetch(`${API}/api/ai`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        system: selectedSym
+          ? `You are a concise stock analyst. User is viewing ${selectedSym}. Answer in 2-4 sentences. No disclaimers.`
+          : `You are a concise stock market analyst. Answer in 2-4 sentences. No disclaimers.`,
+        messages: aiHistory,
+      })
+    });
+    const data = await res.json();
+    if (data.error) { const msg = typeof data.error === "string" ? data.error : JSON.stringify(data.error); $("aiText").textContent = "AI error: " + msg; btn.disabled = false; return; }
+    const text = data.content?.map(b=>b.text||'').join('') || 'Analysis unavailable.';
+    aiHistory.push({ role:'assistant', content: text });
+    $('aiText').innerHTML = text.replace(/\n/g,'<br>');
+  } catch(e) {
+    $('aiText').textContent = `AI error: ${e.message}`;
+  }
+  btn.disabled = false;
+}
+
+// ── INIT ──────────────────────────────────────────────────
+async function init() {
+  updateMarketStatus();
+  setInterval(updateMarketStatus, 60000);
+
+  // Load quotes + indices in parallel
+  try {
+    const [quotes, indices] = await Promise.all([fetchQuotes(), fetchIndices()]);
+    allQuotes = quotes;
+    renderStocks();
+    if (indices.length) renderIndices(indices);
+  } catch(e) {
+    $('stockBody').innerHTML = `<tr><td colspan="4" class="empty" style="color:var(--down);">
+      ⚠️ Could not reach backend.<br><small>Make sure your server is running on port 3000.</small>
+    </td></tr>`;
+  }
+
+  // Auto-refresh every 30 seconds
+  refreshTimer = setInterval(refreshAll, 30000);
+}
+
+init();
+</script>
+</body>
+</html>
